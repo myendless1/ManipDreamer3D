@@ -1,0 +1,152 @@
+# Model Pipeline Configuration
+# This file consolidates all model configurations and hyperparameters for the robotics pipeline
+
+dino: &dino
+  model_name: "IDEA-Research/grounding-dino-base"
+  config_path: "manipdreamer3d/config/GroundingDINO_SwinT_OGC.py"
+  weight_path: "manipdreamer3d/weights/groundingdino_swint_ogc.pth"
+  box_threshold: 0.2
+  text_threshold: 0.2
+  nms_threshold: 0.5
+
+sam: &sam
+  model_type: "vit_h"
+  weight_path: "manipdreamer3d/weights/sam_vit_h_4b8939.pth"
+
+yolo: &yolo
+  weight_path: "manipdreamer3d/weights/yolov8n_best.pt"
+  min_box_size: 15  # Minimum width/height for valid detection
+  max_detections: 2  # Maximum number of finger detections
+
+dav2: &dav2
+  model_name: "depth-anything/Depth-Anything-V2-Large-hf"
+
+vggt: &vggt
+  model_name: "facebook/VGGT-1B"
+
+cotracker: &cotracker
+  model_name: "facebookresearch/co-tracker"
+  model_type: "cotracker3_offline"
+  window_size: 24
+  confidence_threshold: 0.5
+
+qwen_vl: &qwen_vl
+  model_name: "qwen/Qwen-VL-Chat"
+
+sam2: &sam2
+  model_config: "configs/sam2.1/sam2.1_hiera_l.yaml"
+  model_name: "facebook/sam2-hiera-large"
+
+preload_models: # to load models at startup
+  # - YOLO
+
+# Grounding Models Configuration
+grounding:
+  dino: *dino
+  sam:
+    <<: *sam
+    points_per_side: 32
+    points_per_batch: 64
+    pred_iou_thresh: 0.87
+    stability_score_thresh: 0.94
+    crop_n_layers: 0
+    min_mask_region_area: 100
+  object:
+    instr2name_cache: "__assets__/instruction2object_cache.json"
+
+# Gripper Detection Configuration
+gripper_detection:
+  check_black_ratio: true # for black gripper like window-x
+  check_finger_in_qwen_box: true
+  caption: "a black robot gripper."
+  
+
+object_detection:
+  method: "key_frame_model"
+
+  # method: "rule_driven" # use color and tracker to detect manipulated object
+  rgb_candidates:
+    - [69, 63, 70] # purple
+    - [151, 110, 44] # yellow
+    - [117, 10, 10] # red
+  hsv_tolerance:
+    - [10, 10, 10]  # tolerance for H, S, V channels for first color
+    - [10, 10, 10]
+    - [10, 10, 10]
+
+# Feature Extraction Models
+feature_extraction:
+  depth_estimation:
+    dav2: *dav2
+    vggt: *vggt
+    default_estimator: "DAv2"  # Options: "DAv2", "VGGT"
+
+# Tracking Configuration
+tracking:
+  cotracker: *cotracker
+
+# Occupancy and Path Planning
+occupancy_path_planning:
+  # Point cloud generation
+  voxel_size: 64
+  resample_density: 1000  # Points per cubic meter
+
+  # Path optimization
+  optimizer_iterations: 100
+  learning_rate: 0.1
+  safety_margin: 15 # unit is voxels, 15 for 64 voxel size, 30 for 128 voxel size
+
+  # Loss weights for trajectory optimization
+  loss_weights:
+    collision: 10.0
+    length: 3.0
+    uniform: 0.0
+    smooth_accel: 0.5
+    smooth_curv: 0.5
+    jerk: 0.0
+    vel_boundary: 0.0
+
+  # Gripper configuration
+  gripper_idle_position: [0.5, -0.5, 1]
+  back_to_idle: true
+
+# Latent Space Configuration
+latent_processing:
+  vae:
+    model_name: "stabilityai/stable-video-diffusion-img2vid"
+    subfolder: "vae"
+    variant: "fp16"
+
+  # Gripper latent vectors
+  gripper_latent_path: "manipdreamer3d/robot/gripper_latent.npy"
+
+  # Mask processing
+  mask_erosion_kernel: 3
+  mask_interpolation: "bilinear"
+
+# Device and Performance Settings
+performance:
+  device: "cuda"  # Options: "cuda", "cpu"
+  dtype: "float16"  # Options: "float16", "float32"
+  enable_attention_slicing: true
+  gradient_checkpointing: false
+
+# Visualization Settings
+visualization:
+  save_intermediate_results: true
+  point_size: 0.01
+  trajectory_colors:
+    raw: [0, 1, 0]      # Green
+    optimized: [0, 0, 1] # Blue
+
+policy:
+  model_type: "farneback"  # Options: resnet, dinov2_flow, dinov2_flow_transformer, dinov2_flow_glu
+  output_dim: 7
+  resolution: 128
+  saved_model_path: manipdreamer3d/policy_model/pretrained_manipdreamer3d
+  saved_policy_path: manipdreamer3d/policy_model/checkpoints_farneback
+  train_data_path: ../data/processed/manipdreamer3d_sim_idm_succ_all
+  train_batch_size: 32
+  validate_steps: 500
+  train_steps: 30000
+  task_name: "franka_real"

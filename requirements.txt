@@ -1,0 +1,36 @@
+diffusers==0.25.0 
+huggingface_hub==0.25.2 
+transformers==4.36.2
+omegaconf==2.3.0
+typing_extensions==4.15.0
+accelerate==0.25.0
+modelscope==1.28.0
+openai==1.93.0
+tensorflow==2.20.0
+mediapy==1.2.4
+tiktoken
+transformers_stream_generator
+ultralytics
+einops
+imageio
+imageio-ffmpeg
+numpy==1.26.0
+debugpy
+keras==2.15.0
+segment_anything @ git+https://github.com/facebookresearch/segment-anything.git
+vggt @ git+https://github.com/facebookresearch/vggt.git 
+groundingdino @ git+https://github.com/IDEA-Research/GroundingDINO.git
+-f https://data.pyg.org/whl/torch-2.1.2+cu118.html
+torch-scatter
+
+-f https://pycg.s3.ap-northeast-1.amazonaws.com/packages/index.html
+python-pycg[full]==0.5.2
+
+matplotlib
+
+ninja
+GitPython
+pyntcloud
+plyfile
+bitsandbytes==0.43.3
+wandb
